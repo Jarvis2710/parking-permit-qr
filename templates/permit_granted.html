@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Parkerlaubnis erteilt{% endblock %}
+
+{% block content %}
+    <div class="granted">
+        <p class="granted-icon" aria-hidden="true">✓</p>
+        <h1>Parkerlaubnis erteilt</h1>
+        <p class="plate">{{ permit.license_plate }}</p>
+        <p>Die Schranke wird geöffnet.</p>
+    </div>
+
+    <table class="permit-details">
+        <tr>
+            <th>Gültig ab</th>
+            <td>{{ permit.valid_from | local_time }} Uhr</td>
+        </tr>
+        <tr>
+            <th>Gültig bis</th>
+            <td>{{ permit.valid_until | local_time }} Uhr</td>
+        </tr>
+    </table>
+    <p class="hint">Gültig für 24 Stunden. Alle Zeiten in deutscher Zeit (Europe/Berlin).</p>
+{% endblock %}

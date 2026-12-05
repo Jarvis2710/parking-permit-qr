@@ -6,8 +6,8 @@ Lieferanten scannen einen QR-Code, geben ihr Kfz-Kennzeichen ein und erhalten
 eine Parkberechtigung, die 24 Stunden gültig ist. Die QR-Tokens sind nur einmal
 verwendbar und laufen ab.
 
-> **Stand:** Datenbank und Verwaltungsseite mit QR-Code-Erstellung sind fertig.
-> Die Seite zum Eingeben des Kennzeichens (`/p/<token>`) folgt im nächsten Schritt.
+> **Stand:** Der gesamte Ablauf funktioniert: QR-Code erstellen (Verwaltung),
+> Kennzeichen eingeben und Parkerlaubnis erhalten (Lieferant).
 
 ## Voraussetzungen
 
@@ -103,6 +103,39 @@ Danach im Browser öffnen:
 
 - Startseite: <http://127.0.0.1:5000>
 - Verwaltung: <http://127.0.0.1:5000/admin> (Anmeldung mit `ADMIN_USER` und `ADMIN_PASSWORD`)
+
+## Gesamten Ablauf ausprobieren
+
+1. Anwendung starten (siehe oben) und <http://127.0.0.1:5000/admin> öffnen,
+   mit `ADMIN_USER` und `ADMIN_PASSWORD` anmelden.
+2. Auf **„QR-Code erstellen“** klicken. QR-Code und Link werden nur einmal
+   angezeigt und sind 30 Minuten gültig.
+3. QR-Code mit dem Smartphone scannen (dafür `APP_HOST` und `BASE_URL` wie
+   unter „Zugriff vom Smartphone“ setzen) oder den Link in einem anderen
+   Browserfenster öffnen.
+4. Kennzeichen eingeben, z. B. `M-AB 123`. Kleinschreibung, Leerzeichen statt
+   Bindestrich und die Endungen `E` (Elektro) bzw. `H` (Oldtimer) sind
+   erlaubt. Ohne Trennzeichen (z. B. `MAB123`) wird die Eingabe abgelehnt, da
+   nicht eindeutig ist, wo das Ortskürzel endet.
+5. Die Seite **„Parkerlaubnis erteilt“** erscheint mit Kennzeichen sowie
+   Beginn und Ende der Berechtigung (genau 24 Stunden). Sie simuliert die
+   Freigabe an der Schranke.
+6. In der Verwaltung die Seite neu laden: Die neue Parkberechtigung steht
+   mit Status „aktiv“ in der Tabelle.
+7. Den Link ein zweites Mal öffnen: Es erscheint die Meldung „Dieser QR-Code
+   ist ungültig, abgelaufen oder wurde bereits verwendet.“
+
+Ein falsch eingegebenes Kennzeichen verbraucht den QR-Code nicht; das
+Formular erscheint mit einem Hinweis erneut.
+
+## Bekannte Einschränkungen (Prototyp)
+
+- **Neuladen der Erfolgsseite:** Wird die Seite „Parkerlaubnis erteilt“ im
+  Browser neu geladen, sendet der Browser das Formular erneut. Da der QR-Code
+  bereits verwendet wurde, erscheint dann die Meldung „Dieser QR-Code ist
+  ungültig, abgelaufen oder wurde bereits verwendet.“ Die Parkberechtigung
+  bleibt trotzdem gültig und ist in der Verwaltung sichtbar. Eine
+  Weiterleitung auf eine eigene Bestätigungsseite würde das beheben.
 
 ## Hinweis zum Produktivbetrieb
 

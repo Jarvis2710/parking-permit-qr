@@ -82,6 +82,61 @@ th {
     word-break: break-all;
 }
 
+.error {
+    padding: 0.75rem 1rem;
+    background: #fde8e8;
+    border-left: 4px solid #c62828;
+}
+
+.plate-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-width: 22rem;
+}
+
+.plate-form input {
+    padding: 0.6rem;
+    font-size: 1.25rem;
+    text-transform: uppercase;
+    border: 1px solid #9aa5b1;
+    border-radius: 4px;
+}
+
+.granted {
+    padding: 1.5rem;
+    text-align: center;
+    background: #d3f2dc;
+    border-radius: 6px;
+}
+
+.granted h1 {
+    margin: 0.25rem 0;
+    color: #1b5e20;
+}
+
+.granted-icon {
+    margin: 0;
+    font-size: 3rem;
+    color: #1b5e20;
+}
+
+.plate {
+    display: inline-block;
+    margin: 0.75rem 0;
+    padding: 0.4rem 1rem;
+    font-size: 1.75rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    background: #fff;
+    border: 3px solid #1f2933;
+    border-radius: 6px;
+}
+
+.permit-details {
+    margin-top: 1rem;
+}
+
 .hint {
     font-size: 0.9rem;
     color: #616e7c;

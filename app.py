@@ -8,11 +8,12 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from flask import Flask, render_template
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect
 
 import admin
 import config
 import db
+import driver
 
 csrf = CSRFProtect()
 
@@ -109,8 +110,10 @@ def create_app(test_config=None):
     app.before_request(admin.require_basic_auth)
     csrf.init_app(app)
     app.after_request(admin.add_no_store_header)
+    app.after_request(driver.add_token_page_headers)
 
     app.register_blueprint(admin.bp)
+    app.register_blueprint(driver.bp)
     app.add_template_filter(format_local_time, "local_time")
     install_log_filter()
     db.init_db(app.config["DATABASE_PATH"])
@@ -119,6 +122,11 @@ def create_app(test_config=None):
     def index():
         """Show a simple German welcome page."""
         return render_template("index.html")
+
+    @app.errorhandler(CSRFError)
+    def csrf_error(error):
+        """Show a German message instead of the default English CSRF error."""
+        return render_template("csrf_error.html"), 400
 
     return app
 

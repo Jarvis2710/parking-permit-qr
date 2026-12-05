@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Kennzeichen eingeben – Parkberechtigung{% endblock %}
+
+{% block content %}
+    <h1>Parkberechtigung anfordern</h1>
+    <p>Bitte geben Sie das Kennzeichen Ihres Fahrzeugs ein. Die Parkberechtigung
+       gilt ab sofort für 24 Stunden.</p>
+
+    {% if error %}
+        <p class="error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <form method="post" class="plate-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="license_plate">Kennzeichen</label>
+        <input type="text" id="license_plate" name="license_plate"
+               value="{{ entered or '' }}" placeholder="z. B. M-AB 123"
+               maxlength="20" autocomplete="off" autocapitalize="characters"
+               spellcheck="false" required>
+        <button type="submit">Parkberechtigung anfordern</button>
+    </form>
+    <p class="hint">Der QR-Code kann nur einmal verwendet werden.</p>
+{% endblock %}

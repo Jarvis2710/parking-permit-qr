@@ -151,6 +151,35 @@ def _rejection_reason(conn, token_hash):
     return "expired"
 
 
+def check_token(raw_token, db_path=None):
+    """Return True if the token exists, is unused and not expired.
+
+    Only reads the token (it is NOT used up), so showing the plate form is
+    safe. The check is written to access_log; for rejections the internal
+    reason is logged, but never the raw token.
+    """
+    token_hash = hash_token(raw_token)
+    now = to_iso(utc_now())
+    with transaction(db_path) as conn:
+        row = conn.execute(
+            "SELECT id FROM qr_tokens "
+            "WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+            (token_hash, now),
+        ).fetchone()
+        if row is not None:
+            log_event(conn, "token_checked", "valid")
+        else:
+            reason = _rejection_reason(conn, token_hash)
+            log_event(conn, "token_checked", f"rejected_{reason}")
+    return row is not None
+
+
+def log_invalid_plate(db_path=None):
+    """Record that a submitted plate was invalid (the plate itself is not stored)."""
+    with transaction(db_path) as conn:
+        log_event(conn, "plate_submitted", "rejected_invalid_plate")
+
+
 def redeem_token_and_create_permit(raw_token, license_plate, db_path=None):
     """Mark the token as used and create a 24-hour permit, atomically.
 
