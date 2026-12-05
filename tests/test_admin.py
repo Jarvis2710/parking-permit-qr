@@ -247,12 +247,12 @@ def test_debug_is_refused_on_network_hosts(host):
         app_module.run_settings({"APP_HOST": host, "APP_DEBUG": "true"})
 
 
-def test_log_filter_hides_token_in_request_line(app, caplog):
+def test_log_filter_hides_token_and_client_ip_in_request_line(app, caplog):
     raw_token = "AbC123-secret_token"
     with caplog.at_level(logging.INFO, logger="werkzeug"):
         # Same call shape as the Werkzeug dev server's request log.
         logging.getLogger("werkzeug").info(
-            '127.0.0.1 - - [05/Dec/2026 18:00:00] "%s" %s %s',
+            '192.168.1.57 - - [05/Dec/2026 18:00:00] "%s" %s %s',
             f"GET /p/{raw_token} HTTP/1.1",
             404,
             "-",
@@ -260,3 +260,5 @@ def test_log_filter_hides_token_in_request_line(app, caplog):
 
     assert raw_token not in caplog.text
     assert "/p/[REDACTED]" in caplog.text
+    assert "192.168.1.57" not in caplog.text
+    assert "[client] - - [05/Dec/2026 18:00:00]" in caplog.text

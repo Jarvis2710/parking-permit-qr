@@ -128,6 +128,43 @@ Danach im Browser öffnen:
 Ein falsch eingegebenes Kennzeichen verbraucht den QR-Code nicht; das
 Formular erscheint mit einem Hinweis erneut.
 
+## Begrenzung von Fehlversuchen (Rate Limiting)
+
+Um das Durchprobieren von QR-Codes und Passwörtern zu erschweren, werden
+Fehlversuche pro IP-Adresse gezählt:
+
+| Was                                                   | Grenze (Standard)      |
+|-------------------------------------------------------|------------------------|
+| Ungültige, abgelaufene oder verwendete QR-Codes (`/p/…`) | 10 Fehlversuche in 10 Minuten |
+| Falsche Anmeldedaten in der Verwaltung (`/admin`)      | 5 Fehlversuche in 10 Minuten  |
+
+Ist die Grenze erreicht, antwortet die Anwendung mit **HTTP 429** („Zu viele
+Versuche“) und dem Header `Retry-After` (Wartezeit in Sekunden). Erfolgreiche
+Anfragen werden nicht gezählt; ein gesperrter Client wird aber auch mit einem
+gültigen QR-Code oder dem richtigen Passwort abgewiesen, bis die Wartezeit
+vorbei ist. Die Grenzen sind in `config.py` einstellbar.
+
+Datenschutz: IP-Adressen werden nur im Arbeitsspeicher gehalten, nach Ablauf
+des Zeitfensters vergessen und weder in der Datenbank noch in Logs
+gespeichert (auch im Server-Log erscheint statt der IP `[client]`).
+
+Einschränkungen dieser einfachen Lösung:
+
+- Die Zähler liegen im Arbeitsspeicher: Sie werden bei jedem **Neustart
+  zurückgesetzt** und gelten nur **pro Prozess** (mehrere Server-Prozesse
+  zählen getrennt).
+- Es wird die direkte Verbindungsadresse (`request.remote_addr`) verwendet.
+  Der Header `X-Forwarded-For` wird bewusst ignoriert, da er von jedem
+  Client gefälscht werden kann. **Hinter einem Reverse Proxy** würden daher
+  alle Anfragen die Adresse des Proxys tragen und sich eine gemeinsame
+  Grenze teilen – dafür ist diese Lösung nicht geeignet.
+- **Geteilte IP-Adressen:** Nutzer hinter derselben IP-Adresse (z. B. im
+  selben Firmen-WLAN oder Mobilfunknetz mit Carrier-Grade-NAT) teilen sich
+  die Grenze und können sich gegenseitig sperren.
+- Im Produktivbetrieb würde man die Begrenzung über einen Reverse Proxy
+  (z. B. nginx), eine Web Application Firewall (WAF) oder einen gemeinsamen
+  Speicher wie Redis umsetzen.
+
 ## Bekannte Einschränkungen (Prototyp)
 
 - **Neuladen der Erfolgsseite:** Wird die Seite „Parkerlaubnis erteilt“ im

@@ -4,6 +4,7 @@ from flask import Blueprint, current_app, render_template, request
 
 import db
 from plates import normalize_plate
+from ratelimit import client_ip
 
 bp = Blueprint("driver", __name__, url_prefix="/p")
 
@@ -28,17 +29,30 @@ def invalid_token_page():
     return render_template("invalid_token.html"), INVALID_TOKEN_STATUS
 
 
+def start_token_attempt():
+    """Reserve a token lookup for this client before touching the database.
+
+    Raises RateLimitExceeded (HTTP 429) when the client has too many failed
+    lookups, so a blocked request causes no database access or log entry.
+    The attempt counts as a failure unless .succeeded() is called.
+    """
+    return current_app.extensions["token_limiter"].attempt(client_ip())
+
+
 @bp.get("/<token>")
 def plate_form(token):
     """Show the plate form if the token can still be used (does not use it up)."""
+    attempt = start_token_attempt()
     if not db.check_token(token, current_app.config["DATABASE_PATH"]):
         return invalid_token_page()
+    attempt.succeeded()
     return render_template("plate_form.html")
 
 
 @bp.post("/<token>")
 def submit_plate(token):
     """Validate the plate, then redeem the token and show the permit."""
+    attempt = start_token_attempt()
     db_path = current_app.config["DATABASE_PATH"]
     entered = request.form.get("license_plate", "")
     plate = normalize_plate(entered)
@@ -48,6 +62,7 @@ def submit_plate(token):
         # Only offer the form again if the token can still be used.
         if not db.check_token(token, db_path):
             return invalid_token_page()
+        attempt.succeeded()  # a typo in the plate is not a failed token lookup
         error = (
             "Bitte geben Sie ein gültiges deutsches Kennzeichen ein, "
             "z. B. M-AB 123."
@@ -58,4 +73,5 @@ def submit_plate(token):
         permit = db.redeem_token_and_create_permit(token, plate, db_path)
     except db.TokenRejectedError:
         return invalid_token_page()
+    attempt.succeeded()
     return render_template("permit_granted.html", permit=permit)

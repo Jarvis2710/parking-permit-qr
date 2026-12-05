@@ -9,6 +9,7 @@ from flask import Blueprint, Response, current_app, render_template, request
 from qrcode.image.pure import PyPNGImage
 
 import db
+from ratelimit import client_ip
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -32,15 +33,21 @@ def is_admin_path():
 
 
 def require_basic_auth():
-    """Ask for HTTP Basic Auth on every /admin path; runs before each request."""
+    """Ask for HTTP Basic Auth on every /admin path; runs before each request.
+
+    Wrong credentials count as a failed login for the client's IP. After too
+    many, attempt() raises RateLimitExceeded (HTTP 429) before the password
+    is even checked, also for the correct password.
+    """
     if not is_admin_path():
         return None
+    attempt = current_app.extensions["admin_login_limiter"].attempt(client_ip())
     auth = request.authorization
-    if (
-        auth is not None
-        and auth.type == "basic"
-        and credentials_match(auth.username or "", auth.password or "")
-    ):
+    if auth is None or auth.type != "basic":
+        # No credentials sent yet (the browser will now ask): not a failure.
+        attempt.succeeded()
+    elif credentials_match(auth.username or "", auth.password or ""):
+        attempt.succeeded()
         return None
     return Response(
         "Anmeldung erforderlich.",

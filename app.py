@@ -1,43 +1,51 @@
 """Parking permit QR application: app factory and shared setup."""
 
 import logging
+import math
 import os
 import re
 import secrets
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from flask import Flask, render_template
+from flask import Flask, make_response, render_template
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
 import admin
 import config
 import db
 import driver
+from ratelimit import RateLimitExceeded, SlidingWindowLimiter
 
 csrf = CSRFProtect()
 
 # Matches the token part of /p/<token> paths, e.g. "/p/abc123" -> "/p/[REDACTED]".
 TOKEN_PATH_PATTERN = re.compile(r"(/p/)[^\s/?#\"]+")
 
+# Matches the client address at the start of a dev server request log line,
+# e.g. '192.168.1.5 - - [05/Dec/2026 ...]' -> '[client] - - [05/Dec/2026 ...]'.
+CLIENT_ADDRESS_PATTERN = re.compile(r"^\S+(?= - - \[)")
 
-class RedactTokenFilter(logging.Filter):
-    """Logging filter that hides raw tokens in /p/<token> request paths."""
+
+class RedactRequestLogFilter(logging.Filter):
+    """Logging filter that hides raw tokens and client IP addresses."""
 
     def filter(self, record):
         message = record.getMessage()
         redacted = TOKEN_PATH_PATTERN.sub(r"\1[REDACTED]", message)
+        redacted = CLIENT_ADDRESS_PATTERN.sub("[client]", redacted)
         if redacted != message:
             record.msg = redacted
             record.args = ()
-        return True  # keep the record, just with the token hidden
+        return True  # keep the record, just with the sensitive parts hidden
 
 
 def install_log_filter():
     """Add the redaction filter to the dev server's request logger (once)."""
     logger = logging.getLogger("werkzeug")
-    if not any(isinstance(f, RedactTokenFilter) for f in logger.filters):
-        logger.addFilter(RedactTokenFilter())
+    if not any(isinstance(f, RedactRequestLogFilter) for f in logger.filters):
+        logger.addFilter(RedactRequestLogFilter())
 
 
 def env_or_generated(name, show_value):
@@ -98,12 +106,29 @@ def create_app(test_config=None):
         DATABASE_PATH=config.DATABASE_PATH,
         BASE_URL=config.BASE_URL,
         ADMIN_USER=os.environ.get("ADMIN_USER") or "admin",
+        TOKEN_FAILURE_LIMIT=config.TOKEN_FAILURE_LIMIT,
+        TOKEN_FAILURE_WINDOW_SECONDS=config.TOKEN_FAILURE_WINDOW_SECONDS,
+        ADMIN_LOGIN_FAILURE_LIMIT=config.ADMIN_LOGIN_FAILURE_LIMIT,
+        ADMIN_LOGIN_FAILURE_WINDOW_SECONDS=config.ADMIN_LOGIN_FAILURE_WINDOW_SECONDS,
+        RATE_LIMIT_CLOCK=time.monotonic,  # tests replace this with a fake clock
     )
     if test_config is not None:
         app.config.update(test_config)
     else:
         app.config["ADMIN_PASSWORD"] = env_or_generated("ADMIN_PASSWORD", show_value=True)
         app.config["SECRET_KEY"] = env_or_generated("SECRET_KEY", show_value=False)
+
+    # One limiter per app, so every test app starts with a clean state.
+    app.extensions["token_limiter"] = SlidingWindowLimiter(
+        app.config["TOKEN_FAILURE_LIMIT"],
+        app.config["TOKEN_FAILURE_WINDOW_SECONDS"],
+        clock=app.config["RATE_LIMIT_CLOCK"],
+    )
+    app.extensions["admin_login_limiter"] = SlidingWindowLimiter(
+        app.config["ADMIN_LOGIN_FAILURE_LIMIT"],
+        app.config["ADMIN_LOGIN_FAILURE_WINDOW_SECONDS"],
+        clock=app.config["RATE_LIMIT_CLOCK"],
+    )
 
     # Order matters: the Basic Auth check must run before the CSRF check,
     # so that unauthenticated requests get 401 instead of a CSRF error.
@@ -127,6 +152,16 @@ def create_app(test_config=None):
     def csrf_error(error):
         """Show a German message instead of the default English CSRF error."""
         return render_template("csrf_error.html"), 400
+
+    @app.errorhandler(RateLimitExceeded)
+    def rate_limited(error):
+        """HTTP 429 with Retry-After; the after_request headers still apply."""
+        minutes = math.ceil(error.retry_after / 60)
+        response = make_response(
+            render_template("rate_limited.html", minutes=minutes), 429
+        )
+        response.headers["Retry-After"] = str(error.retry_after)
+        return response
 
     return app
 
