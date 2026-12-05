@@ -5,6 +5,7 @@ import secrets
 import sqlite3
 from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
+from typing import NamedTuple
 
 import config
 
@@ -35,6 +36,13 @@ CREATE TABLE IF NOT EXISTS access_log (
     result     TEXT    NOT NULL
 );
 """
+
+
+class NewToken(NamedTuple):
+    """Result of create_token(): the raw token (shown once) and its expiry."""
+
+    raw_token: str
+    expires_at: str
 
 
 class TokenRejectedError(Exception):
@@ -113,22 +121,22 @@ def log_event(conn, event, result):
 
 
 def create_token(db_path=None):
-    """Create a new single-use token and return the raw token.
+    """Create a new single-use token and return it as a NewToken.
 
     Only the hash is stored. The raw token is returned here once and
     can never be read from the database again.
     """
     raw_token = secrets.token_urlsafe(32)
     now = utc_now()
-    expires_at = now + timedelta(minutes=config.TOKEN_VALIDITY_MINUTES)
+    expires_at = to_iso(now + timedelta(minutes=config.TOKEN_VALIDITY_MINUTES))
     with transaction(db_path) as conn:
         conn.execute(
             "INSERT INTO qr_tokens (token_hash, created_at, expires_at) "
             "VALUES (?, ?, ?)",
-            (hash_token(raw_token), to_iso(now), to_iso(expires_at)),
+            (hash_token(raw_token), to_iso(now), expires_at),
         )
         log_event(conn, "token_created", "success")
-    return raw_token
+    return NewToken(raw_token, expires_at)
 
 
 def _rejection_reason(conn, token_hash):

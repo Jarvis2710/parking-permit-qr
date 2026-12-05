@@ -28,7 +28,7 @@ def fetch_all(db_path, sql):
 
 
 def test_token_created_and_only_hash_stored(db_path):
-    raw_token = db.create_token(db_path)
+    raw_token = db.create_token(db_path).raw_token
 
     rows = fetch_all(
         db_path, "SELECT token_hash, created_at, expires_at, used_at FROM qr_tokens"
@@ -46,7 +46,7 @@ def test_token_created_and_only_hash_stored(db_path):
 
 
 def test_expired_token_rejected(db_path, monkeypatch):
-    raw_token = db.create_token(db_path)
+    raw_token = db.create_token(db_path).raw_token
     later = db.utc_now() + timedelta(minutes=config.TOKEN_VALIDITY_MINUTES + 1)
     monkeypatch.setattr(db, "utc_now", lambda: later)
 
@@ -58,7 +58,7 @@ def test_expired_token_rejected(db_path, monkeypatch):
 
 
 def test_used_token_rejected(db_path):
-    raw_token = db.create_token(db_path)
+    raw_token = db.create_token(db_path).raw_token
     db.redeem_token_and_create_permit(raw_token, "M-AB 123", db_path)
 
     with pytest.raises(db.TokenRejectedError) as error:
@@ -76,7 +76,7 @@ def test_unknown_token_rejected(db_path):
 
 
 def test_permit_lasts_exactly_24_hours(db_path):
-    raw_token = db.create_token(db_path)
+    raw_token = db.create_token(db_path).raw_token
     permit = db.redeem_token_and_create_permit(raw_token, " m-ab 123 ", db_path)
 
     valid_from = datetime.fromisoformat(permit["valid_from"])
@@ -87,7 +87,7 @@ def test_permit_lasts_exactly_24_hours(db_path):
 
 
 def test_access_log_never_contains_raw_token(db_path):
-    raw_token = db.create_token(db_path)
+    raw_token = db.create_token(db_path).raw_token
     db.redeem_token_and_create_permit(raw_token, "M-AB 123", db_path)
 
     rows = fetch_all(db_path, "SELECT timestamp, event, result FROM access_log")
@@ -99,7 +99,7 @@ def test_access_log_never_contains_raw_token(db_path):
 
 
 def test_failed_permit_creation_rolls_back_and_token_stays_unused(db_path):
-    raw_token = db.create_token(db_path)
+    raw_token = db.create_token(db_path).raw_token
 
     # Make every INSERT into permits fail inside the database itself.
     conn = sqlite3.connect(db_path)
@@ -128,7 +128,7 @@ def test_failed_permit_creation_rolls_back_and_token_stays_unused(db_path):
 
 
 def test_simultaneous_redemption_creates_exactly_one_permit(db_path):
-    raw_token = db.create_token(db_path)
+    raw_token = db.create_token(db_path).raw_token
     thread_count = 10
     start = threading.Barrier(thread_count)
     successes = []

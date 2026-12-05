@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}QR-Code – Parkberechtigung{% endblock %}
+
+{% block content %}
+    <h1>Neuer QR-Code</h1>
+
+    <p class="warning">
+        <strong>Wichtig:</strong> Dieser QR-Code und der Link werden nur
+        <strong>einmal</strong> angezeigt. Sie können später nicht erneut
+        abgerufen werden.
+    </p>
+
+    <img class="qr" src="{{ qr_data_uri }}" alt="QR-Code für die Parkberechtigung" width="300" height="300">
+
+    <p>Link: <code class="link">{{ link }}</code></p>
+    <p>Gültig bis: <strong>{{ expires_at | local_time }} Uhr</strong></p>
+    <p>Der Code kann nur ein einziges Mal eingelöst werden.</p>
+
+    <p><a href="{{ url_for('admin.overview') }}">Zurück zur Verwaltung</a></p>
+{% endblock %}

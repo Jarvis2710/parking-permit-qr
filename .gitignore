@@ -20,6 +20,7 @@ instance/
 # Secrets
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 
