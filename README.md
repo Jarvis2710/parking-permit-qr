@@ -43,3 +43,14 @@ python app.py
 ```
 
 Danach im Browser öffnen: <http://127.0.0.1:5000>
+
+## Tests ausführen
+
+Bei aktivierter virtueller Umgebung:
+
+```powershell
+python -m pytest
+```
+
+Die Tests verwenden jeweils eine eigene temporäre Datenbank. Die echte
+Datenbankdatei (`parking.db`) wird dabei nicht verändert.

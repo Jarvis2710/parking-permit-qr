@@ -1,0 +1,205 @@
+"""Database layer: SQLite schema and helper functions (no ORM)."""
+
+import hashlib
+import secrets
+import sqlite3
+from contextlib import closing, contextmanager
+from datetime import datetime, timedelta, timezone
+
+import config
+
+# A permit is always valid for exactly 24 hours (not configurable).
+PERMIT_VALIDITY = timedelta(hours=24)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS qr_tokens (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash  TEXT    NOT NULL UNIQUE,
+    created_at  TEXT    NOT NULL,
+    expires_at  TEXT    NOT NULL,
+    used_at     TEXT
+);
+
+CREATE TABLE IF NOT EXISTS permits (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    license_plate  TEXT    NOT NULL,
+    token_id       INTEGER NOT NULL UNIQUE REFERENCES qr_tokens (id),
+    valid_from     TEXT    NOT NULL,
+    valid_until    TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS access_log (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp  TEXT    NOT NULL,
+    event      TEXT    NOT NULL,
+    result     TEXT    NOT NULL
+);
+"""
+
+
+class TokenRejectedError(Exception):
+    """Raised when a token cannot be redeemed.
+
+    `reason` is one of: "unknown", "used", "expired".
+    """
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def utc_now():
+    """Return the current time in UTC."""
+    return datetime.now(timezone.utc)
+
+
+def to_iso(moment):
+    """Convert a datetime to a UTC ISO string, e.g. 2026-12-05T18:00:00+00:00."""
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
+def hash_token(raw_token):
+    """Return the SHA-256 hash of a raw token as a hex string."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def get_connection(db_path=None):
+    """Open a new connection with foreign keys enabled.
+
+    isolation_level=None means Python does not open transactions on its own;
+    we start them explicitly in transaction().
+    """
+    conn = sqlite3.connect(
+        db_path or config.DATABASE_PATH, timeout=10, isolation_level=None
+    )
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+@contextmanager
+def transaction(db_path=None):
+    """Run a block of writes as one atomic transaction.
+
+    BEGIN IMMEDIATE takes the write lock at the start, so two connections
+    cannot change the same data at the same time. Everything is committed
+    together, or rolled back together if an error happens.
+    """
+    conn = get_connection(db_path)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield conn
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+    finally:
+        conn.close()
+
+
+def init_db(db_path=None):
+    """Create all tables if they do not exist yet."""
+    with closing(get_connection(db_path)) as conn:
+        conn.executescript(SCHEMA)
+
+
+def log_event(conn, event, result):
+    """Write one entry to access_log (never raw tokens or IP addresses)."""
+    conn.execute(
+        "INSERT INTO access_log (timestamp, event, result) VALUES (?, ?, ?)",
+        (to_iso(utc_now()), event, result),
+    )
+
+
+def create_token(db_path=None):
+    """Create a new single-use token and return the raw token.
+
+    Only the hash is stored. The raw token is returned here once and
+    can never be read from the database again.
+    """
+    raw_token = secrets.token_urlsafe(32)
+    now = utc_now()
+    expires_at = now + timedelta(minutes=config.TOKEN_VALIDITY_MINUTES)
+    with transaction(db_path) as conn:
+        conn.execute(
+            "INSERT INTO qr_tokens (token_hash, created_at, expires_at) "
+            "VALUES (?, ?, ?)",
+            (hash_token(raw_token), to_iso(now), to_iso(expires_at)),
+        )
+        log_event(conn, "token_created", "success")
+    return raw_token
+
+
+def _rejection_reason(conn, token_hash):
+    """Explain why a token could not be redeemed."""
+    row = conn.execute(
+        "SELECT used_at FROM qr_tokens WHERE token_hash = ?", (token_hash,)
+    ).fetchone()
+    if row is None:
+        return "unknown"
+    if row["used_at"] is not None:
+        return "used"
+    return "expired"
+
+
+def redeem_token_and_create_permit(raw_token, license_plate, db_path=None):
+    """Mark the token as used and create a 24-hour permit, atomically.
+
+    The UPDATE only succeeds if the token exists, is unused and not expired.
+    If it changed exactly one row, the permit is inserted in the same
+    transaction. Returns the new permit as a dict, or raises
+    TokenRejectedError.
+    """
+    plate = license_plate.strip().upper()
+    if not plate:
+        raise ValueError("license_plate must not be empty")
+
+    token_hash = hash_token(raw_token)
+    now = utc_now()
+    valid_from = to_iso(now)
+    valid_until = to_iso(now + PERMIT_VALIDITY)
+    reason = None
+
+    with transaction(db_path) as conn:
+        cursor = conn.execute(
+            "UPDATE qr_tokens SET used_at = ? "
+            "WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",
+            (valid_from, token_hash, valid_from),
+        )
+        if cursor.rowcount == 1:
+            token_id = conn.execute(
+                "SELECT id FROM qr_tokens WHERE token_hash = ?", (token_hash,)
+            ).fetchone()["id"]
+            cursor = conn.execute(
+                "INSERT INTO permits "
+                "(license_plate, token_id, valid_from, valid_until) "
+                "VALUES (?, ?, ?, ?)",
+                (plate, token_id, valid_from, valid_until),
+            )
+            permit_id = cursor.lastrowid
+            log_event(conn, "token_redeemed", "success")
+        else:
+            reason = _rejection_reason(conn, token_hash)
+            log_event(conn, "token_redeemed", f"rejected_{reason}")
+
+    if reason is not None:
+        raise TokenRejectedError(reason)
+
+    return {
+        "id": permit_id,
+        "license_plate": plate,
+        "token_id": token_id,
+        "valid_from": valid_from,
+        "valid_until": valid_until,
+    }
+
+
+def list_permits(db_path=None):
+    """Return all permits as a list of dicts, newest first."""
+    with closing(get_connection(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT id, license_plate, token_id, valid_from, valid_until "
+            "FROM permits ORDER BY valid_from DESC, id DESC"
+        ).fetchall()
+    return [dict(row) for row in rows]
