@@ -70,19 +70,7 @@ zufälliges Passwort und zeigt es einmal in der Konsole an. Ist `SECRET_KEY`
 nicht gesetzt, wird ebenfalls ein zufälliger Schlüssel erzeugt (er wird nicht
 angezeigt). Beides gilt nur für den aktuellen Start.
 
-### Zugriff vom Smartphone (lokales Netzwerk)
-
-Damit ein Smartphone im selben WLAN den QR-Code öffnen kann, muss der Server
-im Netzwerk erreichbar sein und der QR-Code auf die Netzwerkadresse zeigen
-(eigene IP-Adresse mit `ipconfig` herausfinden):
-
-```powershell
-$env:APP_HOST="0.0.0.0"
-$env:BASE_URL="http://192.168.1.20:5000"
-python app.py
-```
-
-Windows fragt dabei eventuell nach einer Firewall-Freigabe.
+Für den Zugriff vom Smartphone siehe [Test mit dem Smartphone](#test-mit-dem-smartphone).
 
 ### Debug-Modus
 
@@ -110,9 +98,8 @@ Danach im Browser öffnen:
    mit `ADMIN_USER` und `ADMIN_PASSWORD` anmelden.
 2. Auf **„QR-Code erstellen“** klicken. QR-Code und Link werden nur einmal
    angezeigt und sind 30 Minuten gültig.
-3. QR-Code mit dem Smartphone scannen (dafür `APP_HOST` und `BASE_URL` wie
-   unter „Zugriff vom Smartphone“ setzen) oder den Link in einem anderen
-   Browserfenster öffnen.
+3. QR-Code mit dem Smartphone scannen (siehe „Test mit dem Smartphone“)
+   oder den Link in einem anderen Browserfenster öffnen.
 4. Kennzeichen eingeben, z. B. `M-AB 123`. Kleinschreibung, Leerzeichen statt
    Bindestrich und die Endungen `E` (Elektro) bzw. `H` (Oldtimer) sind
    erlaubt. Ohne Trennzeichen (z. B. `MAB123`) wird die Eingabe abgelehnt, da
@@ -127,6 +114,95 @@ Danach im Browser öffnen:
 
 Ein falsch eingegebenes Kennzeichen verbraucht den QR-Code nicht; das
 Formular erscheint mit einem Hinweis erneut.
+
+## Test mit dem Smartphone
+
+Voraussetzung: Computer und Smartphone sind im **selben WLAN** (kein
+Gast-WLAN, kein VPN auf einem der Geräte).
+
+**1. Eigene IP-Adresse herausfinden**
+
+```powershell
+ipconfig
+```
+
+Im Abschnitt **„Drahtlos-LAN-Adapter WLAN“** die **IPv4-Adresse** ablesen,
+z. B. `192.168.178.50`. Andere Adapter wie „vEthernet (WSL)“, „Ethernet“
+(z. B. von VirtualBox) oder „LAN-Verbindung*“ (mobiler Hotspot) ignorieren.
+
+**2. WLAN als privates Netzwerk einstufen**
+
+```powershell
+Get-NetConnectionProfile
+```
+
+Steht beim WLAN `NetworkCategory : Public`, blockiert die Windows-Firewall
+eingehende Verbindungen. Nur im eigenen, vertrauenswürdigen WLAN umstellen:
+*Einstellungen → Netzwerk und Internet → WLAN → (Netzwerkname) →
+Netzwerkprofiltyp → Privates Netzwerk*.
+
+**3. Umgebungsvariablen setzen** (im Projektordner, virtuelle Umgebung aktiv)
+
+```powershell
+$env:APP_HOST = "0.0.0.0"
+$env:APP_PORT = "5000"
+$env:BASE_URL = "http://192.168.178.50:5000"   # eigene IPv4-Adresse aus Schritt 1
+$env:ADMIN_USER = "admin"
+$env:ADMIN_PASSWORD = python -c "import secrets; print(secrets.token_urlsafe(16))"
+$env:SECRET_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+Remove-Item Env:APP_DEBUG -ErrorAction SilentlyContinue   # Debug-Modus sicher aus
+$env:ADMIN_PASSWORD   # Passwort anzeigen und merken
+```
+
+`SECRET_KEY` wird nicht angezeigt und muss nicht bekannt sein. Die Variablen
+gelten nur für dieses PowerShell-Fenster.
+
+**4. Anwendung starten**
+
+```powershell
+python app.py
+```
+
+In der Ausgabe muss stehen: `Debug mode: off`, `Running on all addresses
+(0.0.0.0)` und `Running on http://192.168.178.50:5000`. (Wäre `APP_DEBUG`
+gesetzt, würde die Anwendung mit `APP_HOST=0.0.0.0` den Start verweigern.)
+
+**5. Firewall-Abfrage beantworten**
+
+Beim ersten Start fragt die Windows-Firewall, ob `python.exe` im Netzwerk
+kommunizieren darf: nur **„Private Netzwerke“** anhaken, **nicht**
+„Öffentliche Netzwerke“, dann „Zugriff zulassen“. Erscheint keine Abfrage
+(z. B. weil sie früher abgelehnt wurde), unter *Windows-Sicherheit →
+Firewall- und Netzwerkschutz → Zugriff von App durch Firewall zulassen*
+den Eintrag `python.exe` für „Privat“ erlauben.
+
+**6. Verbindung prüfen**
+
+Auf dem Smartphone im Browser `http://192.168.178.50:5000` öffnen. Die
+Startseite „Parkberechtigung für Lieferanten“ muss erscheinen.
+
+**7. Ablauf testen**
+
+1. Am **Computer** <http://127.0.0.1:5000/admin> öffnen und anmelden (über
+   `127.0.0.1` wird das Passwort nicht unverschlüsselt durchs WLAN gesendet).
+2. „QR-Code erstellen“ klicken.
+3. QR-Code mit der Smartphone-Kamera scannen und den Link öffnen.
+4. Kennzeichen eingeben → „Parkerlaubnis erteilt“ erscheint.
+5. Am Computer die Verwaltung neu laden: Die Berechtigung steht in der Tabelle.
+
+**8. Beenden**
+
+`Strg+C` im PowerShell-Fenster. Danach ggf. den WLAN-Netzwerkprofiltyp
+wieder zurückstellen.
+
+**Wenn es nicht klappt**
+
+- Startseite lädt auf dem Smartphone nicht: IP-Adresse prüfen, WLAN-Profil
+  „Privat“?, Firewall-Freigabe, Gast-WLAN oder VPN deaktivieren.
+- QR-Code führt zu `127.0.0.1`: `BASE_URL` war beim Start nicht gesetzt –
+  Anwendung beenden, `BASE_URL` setzen, neu starten, neuen QR-Code erstellen.
+- „QR-Code ungültig“: Der Code ist nach 30 Minuten abgelaufen oder wurde
+  bereits verwendet – einen neuen erstellen.
 
 ## Begrenzung von Fehlversuchen (Rate Limiting)
 
