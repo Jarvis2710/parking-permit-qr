@@ -2,8 +2,12 @@
 
 {% block title %}Anfrage abgelehnt{% endblock %}
 
+{% block page_class %}page-narrow{% endblock %}
+
 {% block content %}
-    <h1>Anfrage abgelehnt</h1>
-    <p class="error">Die Sitzung ist abgelaufen oder die Anfrage war ungültig.</p>
-    <p>Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.</p>
+    <section class="card">
+        <h1>Anfrage abgelehnt</h1>
+        <p class="error">Die Sitzung ist abgelaufen oder die Anfrage war ungültig.</p>
+        <p>Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.</p>
+    </section>
 {% endblock %}

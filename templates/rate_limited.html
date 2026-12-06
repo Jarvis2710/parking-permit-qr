@@ -2,8 +2,12 @@
 
 {% block title %}Zu viele Versuche{% endblock %}
 
+{% block page_class %}page-narrow{% endblock %}
+
 {% block content %}
-    <h1>Zu viele Versuche</h1>
-    <p class="error">Es gab zu viele fehlgeschlagene Versuche von Ihrem Gerät.</p>
-    <p>Bitte versuchen Sie es in {{ minutes }} {{ "Minute" if minutes == 1 else "Minuten" }} erneut.</p>
+    <section class="card">
+        <h1>Zu viele Versuche</h1>
+        <p class="error">Es gab zu viele fehlgeschlagene Versuche von Ihrem Gerät.</p>
+        <p>Bitte versuchen Sie es in {{ minutes }} {{ "Minute" if minutes == 1 else "Minuten" }} erneut.</p>
+    </section>
 {% endblock %}

@@ -3,43 +3,51 @@
 {% block title %}Verwaltung – Parkberechtigung{% endblock %}
 
 {% block content %}
-    <h1>Verwaltung</h1>
+    <div class="page-head">
+        <div>
+            <h1>Verwaltung</h1>
+            <p class="lead">QR-Codes für Lieferanten erstellen und Parkberechtigungen einsehen.</p>
+        </div>
+        <form method="post" action="{{ url_for('admin.create_token') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="button button-primary">QR-Code erstellen</button>
+        </form>
+    </div>
 
-    <form method="post" action="{{ url_for('admin.create_token') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit">QR-Code erstellen</button>
-    </form>
-
-    <h2>Parkberechtigungen</h2>
-    {% if permits %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Kennzeichen</th>
-                    <th>Gültig ab</th>
-                    <th>Gültig bis</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for permit in permits %}
-                    <tr>
-                        <td>{{ permit.license_plate }}</td>
-                        <td>{{ permit.valid_from | local_time }}</td>
-                        <td>{{ permit.valid_until | local_time }}</td>
-                        <td>
-                            {% if permit.active %}
-                                <span class="status status-active">aktiv</span>
-                            {% else %}
-                                <span class="status status-expired">abgelaufen</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    {% else %}
-        <p>Noch keine Parkberechtigungen vorhanden.</p>
-    {% endif %}
-    <p class="hint">Alle Zeiten in deutscher Zeit (Europe/Berlin).</p>
+    <section class="card">
+        <h2>Parkberechtigungen</h2>
+        {% if permits %}
+            <div class="table-wrap" role="region" aria-label="Parkberechtigungen" tabindex="0">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Kennzeichen</th>
+                            <th scope="col">Gültig ab</th>
+                            <th scope="col">Gültig bis</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for permit in permits %}
+                            <tr>
+                                <td class="cell-plate">{{ permit.license_plate }}</td>
+                                <td>{{ permit.valid_from | local_time }}</td>
+                                <td>{{ permit.valid_until | local_time }}</td>
+                                <td>
+                                    {% if permit.active %}
+                                        <span class="status status-active">aktiv</span>
+                                    {% else %}
+                                        <span class="status status-expired">abgelaufen</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="empty-state">Noch keine Parkberechtigungen vorhanden.</p>
+        {% endif %}
+        <p class="hint">Alle Zeiten in deutscher Zeit (Europe/Berlin).</p>
+    </section>
 {% endblock %}

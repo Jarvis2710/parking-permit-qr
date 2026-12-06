@@ -2,20 +2,30 @@
 
 {% block title %}QR-Code – Parkberechtigung{% endblock %}
 
+{% block page_class %}page-narrow{% endblock %}
+
 {% block content %}
-    <h1>Neuer QR-Code</h1>
+    <section class="card card-center">
+        <h1>Neuer QR-Code</h1>
 
-    <p class="warning">
-        <strong>Wichtig:</strong> Dieser QR-Code und der Link werden nur
-        <strong>einmal</strong> angezeigt. Sie können später nicht erneut
-        abgerufen werden.
-    </p>
+        <p class="warning">
+            <strong>Wichtig:</strong> Dieser QR-Code und der Link werden nur
+            <strong>einmal</strong> angezeigt. Sie können später nicht erneut
+            abgerufen werden.
+        </p>
 
-    <img class="qr" src="{{ qr_data_uri }}" alt="QR-Code für die Parkberechtigung" width="300" height="300">
+        <figure class="qr-frame">
+            <img class="qr" src="{{ qr_data_uri }}" alt="QR-Code für die Parkberechtigung" width="300" height="300">
+        </figure>
 
-    <p>Link: <code class="link">{{ link }}</code></p>
-    <p>Gültig bis: <strong>{{ expires_at | local_time }} Uhr</strong></p>
-    <p>Der Code kann nur ein einziges Mal eingelöst werden.</p>
+        <div class="token-details">
+            <p class="detail-label">Link</p>
+            <p><code class="link">{{ link }}</code></p>
+            <p class="detail-label">Gültig bis:</p>
+            <p class="detail-value">{{ expires_at | local_time }} Uhr</p>
+        </div>
+        <p class="hint">Der Code kann nur ein einziges Mal eingelöst werden.</p>
 
-    <p><a href="{{ url_for('admin.overview') }}">Zurück zur Verwaltung</a></p>
+        <p><a class="button button-secondary" href="{{ url_for('admin.overview') }}">Zurück zur Verwaltung</a></p>
+    </section>
 {% endblock %}
