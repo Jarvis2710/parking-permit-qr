@@ -67,7 +67,8 @@ Wartezeiten oder gezielte Manipulation erfordern.
 | Testdatum | 06.12.2026 |
 | Python | Standard-Windows-Python 3.12.3 |
 | Ablauf | Neue virtuelle Umgebung anlegen, `pip install -r requirements.txt`, `python -m pytest` |
-| Ergebnis | **96 Tests bestanden in 4,76 Sekunden** |
+| Ergebnis (erste Installation) | **96 Tests bestanden in 4,76 Sekunden** |
+| Ergebnis (erneuter Lauf am 06.12.2026 nach den finalen Änderungen) | **98 Tests bestanden in 5,75 Sekunden**, Standard-Windows-Python 3.12.3 |
 | Status | bestanden |
 
 ## Automatisierte Tests (pytest)
@@ -78,11 +79,8 @@ Voraussetzung: Python 3.12 oder neuer (getestet mit 3.12.3 und 3.14.3).
 
 | Python-Version | Umgebung | Ergebnis |
 |----------------|----------|----------|
-| 3.12.3 | Standard-Windows-Python, saubere Installation (06.12.2026) | 96 von 96 bestanden (Stand vor Ergänzung der 2 Regressionstests) |
+| 3.12.3 | Standard-Windows-Python, saubere Installation (06.12.2026) | 98 von 98 bestanden (erneuter Lauf am 06.12.2026 nach den finalen Änderungen) |
 | 3.14.3 | Entwicklungsumgebung (06.12.2026) | 98 von 98 bestanden |
-
-Die beiden Regressionstests zur Schreibsperre (siehe `tests/test_db.py`)
-wurden bisher nur mit Python 3.14.3 ausgeführt.
 
 Jeder Test verwendet eine eigene temporäre Datenbank; für Zeitabläufe wird
 eine simulierte Uhr verwendet.
