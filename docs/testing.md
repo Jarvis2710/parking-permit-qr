@@ -1,8 +1,9 @@
 # Testdokumentation – parking-permit-qr
 
 Diese Dokumentation unterscheidet zwischen **manuellen Tests** (echter Ablauf
-mit Smartphone im WLAN) und **automatisierten Tests** (pytest, ohne
-Smartphone).
+mit Smartphone im WLAN), dem **Installationstest** und **automatisierten
+Tests** (pytest, ohne Smartphone). Die technische Dokumentation steht in
+[dokumentation.md](dokumentation.md).
 
 ## Testumgebung (manueller Test)
 
@@ -59,20 +60,37 @@ Wartezeiten oder gezielte Manipulation erfordern.
 | Manipuliertes CSRF-Token | `tests/test_driver.py::test_plate_submit_with_invalid_csrf_is_rejected` | nicht manuell getestet |
 | Gleichzeitiges Einlösen desselben QR-Codes | `tests/test_db.py::test_simultaneous_redemption_creates_exactly_one_permit` | nicht manuell getestet |
 
+## Installationstest (saubere Installation)
+
+| Bereich | Angabe |
+|---------|--------|
+| Testdatum | 06.12.2026 |
+| Python | Standard-Windows-Python 3.12.3 |
+| Ablauf | Neue virtuelle Umgebung anlegen, `pip install -r requirements.txt`, `python -m pytest` |
+| Ergebnis | **96 Tests bestanden in 4,76 Sekunden** |
+| Status | bestanden |
+
 ## Automatisierte Tests (pytest)
 
-Letzter Lauf: **95 bestanden, 0 fehlgeschlagen** (`python -m pytest`,
-Windows 11, Python 3.14.3, pytest 9.2.0). Jeder Test verwendet eine eigene
-temporäre Datenbank; für Zeitabläufe wird eine simulierte Uhr verwendet.
+**96 bestanden, 0 fehlgeschlagen** (`python -m pytest`, Windows, pytest 9.2.0).
+Voraussetzung: Python 3.12 oder neuer (getestet mit 3.12.3 und 3.14.3).
+
+| Python-Version | Umgebung | Ergebnis |
+|----------------|----------|----------|
+| 3.12.3 | Standard-Windows-Python, saubere Installation (06.12.2026) | 96 bestanden |
+| 3.14.3 | Entwicklungsumgebung | 96 bestanden |
+
+Jeder Test verwendet eine eigene temporäre Datenbank; für Zeitabläufe wird
+eine simulierte Uhr verwendet.
 
 | Datei | Anzahl | Abgedeckte Bereiche |
 |-------|-------:|---------------------|
 | `tests/test_db.py` | 8 | Token nur als Hash gespeichert, abgelaufene/verwendete/unbekannte Tokens abgelehnt, Berechtigung genau 24 Stunden, Rollback bei Fehler, gleichzeitiges Einlösen erzeugt genau eine Berechtigung |
 | `tests/test_admin.py` | 22 | HTTP-Basic-Auth (401), QR-Code als eingebettetes PNG, Roh-Token nicht in der Datenbank, CSRF-Schutz, `no-store`/`no-referrer`, Tabelle mit deutscher Zeit und Status „aktiv“/„abgelaufen“, `SECRET_KEY` nie ausgegeben, Debug-Modus nicht im Netzwerk aktivierbar, Log-Filter |
-| `tests/test_driver.py` | 17 | Gesamter Ablauf vom QR-Code bis zur Berechtigung, Formular verbraucht Token nicht, ungültiges Kennzeichen, zweite Einlösung abgelehnt, abgelaufener/unbekannter Token mit einheitlicher Meldung, CSRF, Protokollierung ohne Roh-Token |
+| `tests/test_driver.py` | 18 | Gesamter Ablauf vom QR-Code bis zur Berechtigung, Hinweis auf simulierte Freigabe, Formular verbraucht Token nicht, ungültiges Kennzeichen, zweite Einlösung abgelehnt, abgelaufener/unbekannter Token mit einheitlicher Meldung, CSRF, Protokollierung ohne Roh-Token |
 | `tests/test_plates.py` | 27 | Gültige deutsche Kennzeichen inkl. Kleinschreibung, Leerzeichen, E/H-Kennzeichen, Umlaute; ungültige Formate werden abgelehnt |
 | `tests/test_ratelimit.py` | 21 | Sperre nach N Fehlversuchen, Retry-After, andere IP nicht betroffen, Zeitfenster läuft ab, exakte Grenze bei gleichzeitigen Anfragen, keine Log-Einträge bei Sperre, IP nicht gespeichert, X-Forwarded-For ignoriert |
-| **Summe** | **95** | |
+| **Summe** | **96** | |
 
 ## Bekannte Einschränkungen
 

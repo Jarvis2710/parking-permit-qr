@@ -9,9 +9,16 @@ verwendbar und laufen ab.
 > **Stand:** Der gesamte Ablauf funktioniert: QR-Code erstellen (Verwaltung),
 > Kennzeichen eingeben und Parkerlaubnis erhalten (Lieferant).
 
+## Dokumentation
+
+- [Technische Dokumentation](docs/dokumentation.md) – Technologien und
+  KI-Tools, Schutz vor Missbrauch, Annahmen, offene Fragen
+- [Testdokumentation](docs/testing.md) – manuelle Tests, Installationstest
+  und automatisierte Tests
+
 ## Voraussetzungen
 
-- Python 3.10 oder neuer (entwickelt und getestet mit Python 3.14)
+- Python 3.12 oder neuer (getestet mit 3.12.3 und 3.14.3)
 - Windows PowerShell
 
 ## Installation (Windows PowerShell)
