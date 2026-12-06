@@ -120,6 +120,20 @@ def test_full_flow_from_admin_qr_code_to_permit(client, app):
     assert "status-active" in admin_html
 
 
+def test_success_page_says_the_barrier_release_is_only_simulated(client, raw_token):
+    html = submit_plate(client, raw_token, "B-AB 123").get_data(as_text=True)
+
+    assert "Parkerlaubnis erteilt" in html
+    assert "B-AB 123" in html
+    assert "Gültig ab" in html and "Gültig bis" in html
+    assert "Simulation:" in html
+    assert (
+        "Die Freigabe wird nur in dieser Anwendung gespeichert, "
+        "es ist keine echte Schranke angebunden."
+    ) in " ".join(html.split())  # ignore line breaks in the template
+    assert "Die Schranke wird geöffnet" not in html
+
+
 def test_showing_the_form_does_not_use_up_the_token(client, app, raw_token):
     for _ in range(3):
         assert client.get(f"/p/{raw_token}").status_code == 200

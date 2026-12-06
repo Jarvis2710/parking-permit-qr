@@ -106,7 +106,9 @@ Danach im Browser öffnen:
    nicht eindeutig ist, wo das Ortskürzel endet.
 5. Die Seite **„Parkerlaubnis erteilt“** erscheint mit Kennzeichen sowie
    Beginn und Ende der Berechtigung (genau 24 Stunden). Sie simuliert die
-   Freigabe an der Schranke.
+   Freigabe an der Schranke: Die Freigabe wird nur in der Anwendung
+   gespeichert, eine echte Schranke ist nicht angebunden. Ein Hinweis auf der
+   Seite weist darauf hin.
 6. In der Verwaltung die Seite neu laden: Die neue Parkberechtigung steht
    mit Status „aktiv“ in der Tabelle.
 7. Den Link ein zweites Mal öffnen: Es erscheint die Meldung „Dieser QR-Code
