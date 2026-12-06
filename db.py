@@ -187,18 +187,22 @@ def redeem_token_and_create_permit(raw_token, license_plate, db_path=None):
     If it changed exactly one row, the permit is inserted in the same
     transaction. Returns the new permit as a dict, or raises
     TokenRejectedError.
+
+    The current time is read only after the write lock is acquired, so a
+    request that had to wait for another one still checks expiry and
+    calculates the permit's validity with the correct time.
     """
     plate = license_plate.strip().upper()
     if not plate:
         raise ValueError("license_plate must not be empty")
 
     token_hash = hash_token(raw_token)
-    now = utc_now()
-    valid_from = to_iso(now)
-    valid_until = to_iso(now + PERMIT_VALIDITY)
     reason = None
 
     with transaction(db_path) as conn:
+        now = utc_now()  # write lock is held from here on
+        valid_from = to_iso(now)
+        valid_until = to_iso(now + PERMIT_VALIDITY)
         cursor = conn.execute(
             "UPDATE qr_tokens SET used_at = ? "
             "WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?",

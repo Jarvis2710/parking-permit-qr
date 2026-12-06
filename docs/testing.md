@@ -72,25 +72,29 @@ Wartezeiten oder gezielte Manipulation erfordern.
 
 ## Automatisierte Tests (pytest)
 
-**96 bestanden, 0 fehlgeschlagen** (`python -m pytest`, Windows, pytest 9.2.0).
+Aktueller Stand: **98 Tests, letzter Lauf 98 bestanden, 0 fehlgeschlagen in
+5,40 Sekunden** (`python -m pytest`, Windows, Python 3.14.3, pytest 9.2.0).
 Voraussetzung: Python 3.12 oder neuer (getestet mit 3.12.3 und 3.14.3).
 
 | Python-Version | Umgebung | Ergebnis |
 |----------------|----------|----------|
-| 3.12.3 | Standard-Windows-Python, saubere Installation (06.12.2026) | 96 bestanden |
-| 3.14.3 | Entwicklungsumgebung | 96 bestanden |
+| 3.12.3 | Standard-Windows-Python, saubere Installation (06.12.2026) | 96 von 96 bestanden (Stand vor Ergänzung der 2 Regressionstests) |
+| 3.14.3 | Entwicklungsumgebung (06.12.2026) | 98 von 98 bestanden |
+
+Die beiden Regressionstests zur Schreibsperre (siehe `tests/test_db.py`)
+wurden bisher nur mit Python 3.14.3 ausgeführt.
 
 Jeder Test verwendet eine eigene temporäre Datenbank; für Zeitabläufe wird
 eine simulierte Uhr verwendet.
 
 | Datei | Anzahl | Abgedeckte Bereiche |
 |-------|-------:|---------------------|
-| `tests/test_db.py` | 8 | Token nur als Hash gespeichert, abgelaufene/verwendete/unbekannte Tokens abgelehnt, Berechtigung genau 24 Stunden, Rollback bei Fehler, gleichzeitiges Einlösen erzeugt genau eine Berechtigung |
-| `tests/test_admin.py` | 22 | HTTP-Basic-Auth (401), QR-Code als eingebettetes PNG, Roh-Token nicht in der Datenbank, CSRF-Schutz, `no-store`/`no-referrer`, Tabelle mit deutscher Zeit und Status „aktiv“/„abgelaufen“, `SECRET_KEY` nie ausgegeben, Debug-Modus nicht im Netzwerk aktivierbar, Log-Filter |
+| `tests/test_db.py` | 10 | Token nur als Hash gespeichert, abgelaufene/verwendete/unbekannte Tokens abgelehnt, Berechtigung genau 24 Stunden, Rollback bei Fehler, gleichzeitiges Einlösen erzeugt genau eine Berechtigung, Ablauf während des Wartens auf die Schreibsperre wird erkannt, Gültigkeit wird nach Erhalt der Sperre berechnet |
+| `tests/test_admin.py` | 22 | HTTP-Basic-Auth (401), QR-Code als eingebettetes PNG, Roh-Token nicht in der Datenbank, CSRF-Schutz, `no-store`/`no-referrer`, Tabelle mit deutscher Zeit und Status „aktiv“/„abgelaufen“, `SECRET_KEY` nicht ausgegeben, Debug-Modus nicht im Netzwerk aktivierbar, Log-Filter |
 | `tests/test_driver.py` | 18 | Gesamter Ablauf vom QR-Code bis zur Berechtigung, Hinweis auf simulierte Freigabe, Formular verbraucht Token nicht, ungültiges Kennzeichen, zweite Einlösung abgelehnt, abgelaufener/unbekannter Token mit einheitlicher Meldung, CSRF, Protokollierung ohne Roh-Token |
 | `tests/test_plates.py` | 27 | Gültige deutsche Kennzeichen inkl. Kleinschreibung, Leerzeichen, E/H-Kennzeichen, Umlaute; ungültige Formate werden abgelehnt |
 | `tests/test_ratelimit.py` | 21 | Sperre nach N Fehlversuchen, Retry-After, andere IP nicht betroffen, Zeitfenster läuft ab, exakte Grenze bei gleichzeitigen Anfragen, keine Log-Einträge bei Sperre, IP nicht gespeichert, X-Forwarded-For ignoriert |
-| **Summe** | **96** | |
+| **Summe** | **98** | |
 
 ## Bekannte Einschränkungen
 

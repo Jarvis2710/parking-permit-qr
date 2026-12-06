@@ -23,7 +23,7 @@ Die Testergebnisse sind in [testing.md](testing.md) dokumentiert.
 | QR-Codes | qrcode 8.2 mit pypng | PNG-Erzeugung im Arbeitsspeicher, ohne Pillow und ohne kompilierte Abhängigkeiten |
 | Zeitzonen | `zoneinfo` mit tzdata | Speicherung in UTC, Anzeige in Europe/Berlin |
 | Sicherheit (Standardbibliothek) | `secrets`, `hashlib`, `hmac` | Token-Erzeugung, SHA-256-Hash, zeitkonstanter Passwortvergleich |
-| Tests | pytest 9.2.0 | 96 automatisierte Tests |
+| Tests | pytest 9.2.0 | 98 automatisierte Tests |
 | Versionsverwaltung | Git, GitHub | kleine, einzeln freigegebene Commits |
 
 ### KI-Tools
@@ -53,10 +53,15 @@ Installationstests.
 
 **Token und Speicherung**
 - Jeder QR-Code enthält einen zufälligen Token aus `secrets.token_urlsafe(32)`
-  (256 Bit Zufall), der nicht erraten werden kann.
+  (256 Bit Zufall). Das Erraten eines gültigen Tokens ist damit praktisch
+  nicht durchführbar, zumal Fehlversuche zusätzlich begrenzt werden.
 - In der Datenbank wird nur der **SHA-256-Hash** des Tokens gespeichert. Der
-  Token selbst wird nur einmal auf der Verwaltungsseite angezeigt und ist
-  danach nirgends mehr abrufbar.
+  Token selbst wird nur einmal auf der Verwaltungsseite angezeigt und kann
+  danach weder aus der Anwendung noch aus der Datenbank abgerufen werden.
+- Außerhalb der Anwendung kann der Token jedoch weiter existieren, z. B. in
+  Screenshots, kopierten Links, ausgedruckten QR-Codes oder im Browserverlauf
+  des Smartphones. Wer den Token besitzt, kann ihn bis zum Einlösen oder
+  Ablauf (höchstens 30 Minuten) verwenden; danach ist er wertlos.
 
 **Einmalige Verwendung und Ablauf**
 - Ein Token ist **30 Minuten** gültig (`TOKEN_VALIDITY_MINUTES` in
@@ -66,6 +71,10 @@ Installationstests.
   markiert den Token als verwendet; nur wenn genau eine Zeile geändert wurde,
   wird die Parkberechtigung im selben Schritt angelegt. Schlägt etwas fehl,
   wird alles zurückgerollt und der Token bleibt gültig.
+- Der Zeitpunkt für die Ablaufprüfung und die Gültigkeit der Berechtigung
+  wird erst **nach Erhalt der Schreibsperre** bestimmt. Ein Token, der
+  abläuft, während die Anfrage auf die Sperre wartet, wird abgelehnt
+  (durch einen Regressionstest abgesichert).
 - Zusätzlich verhindert eine `UNIQUE`-Bedingung in der Datenbank eine zweite
   Berechtigung für denselben Token.
 - Ein automatisierter Test lässt 10 Threads gleichzeitig denselben Token
@@ -91,8 +100,8 @@ Installationstests.
   Umgebungsvariablen, Vergleich mit `hmac.compare_digest`.
 - Höchstens 5 falsche Anmeldungen in 10 Minuten pro IP-Adresse, danach HTTP 429.
 - Ist kein Passwort gesetzt, wird beim Start ein zufälliges erzeugt und
-  einmal in der Konsole angezeigt. `SECRET_KEY` wird nie ausgegeben oder
-  protokolliert.
+  einmal in der Konsole angezeigt. `SECRET_KEY` wird von der Anwendung weder
+  ausgegeben noch protokolliert.
 
 **Weitere Schutzmaßnahmen**
 - CSRF-Schutz für alle Formulare (QR-Code-Erstellung und

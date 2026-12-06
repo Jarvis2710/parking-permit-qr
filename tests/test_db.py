@@ -2,6 +2,7 @@
 
 import sqlite3
 import threading
+import time
 from datetime import datetime, timedelta
 
 import pytest
@@ -125,6 +126,76 @@ def test_failed_permit_creation_rolls_back_and_token_stays_unused(db_path):
     conn.close()
     permit = db.redeem_token_and_create_permit(raw_token, "M-AB 123", db_path)
     assert db.list_permits(db_path) == [permit]
+
+
+class SteppingClock:
+    """A clock the test can move forward while another thread is waiting."""
+
+    def __init__(self, start):
+        self.now = start
+
+    def __call__(self):
+        return self.now
+
+
+def redeem_while_lock_is_held(db_path, monkeypatch, raw_token, time_jump):
+    """Redeem a token while another connection holds the write lock.
+
+    The clock jumps forward by time_jump while the redemption is waiting
+    for the lock. Returns ("ok", permit) or ("rejected", reason).
+    """
+    clock = SteppingClock(db.utc_now())
+    monkeypatch.setattr(db, "utc_now", clock)
+    result = {}
+
+    def redeem():
+        try:
+            result["ok"] = db.redeem_token_and_create_permit(
+                raw_token, "M-AB 123", db_path
+            )
+        except db.TokenRejectedError as error:
+            result["rejected"] = error.reason
+
+    blocker = sqlite3.connect(db_path, isolation_level=None)
+    blocker.execute("BEGIN IMMEDIATE")  # hold the write lock
+    thread = threading.Thread(target=redeem)
+    thread.start()
+    time.sleep(0.5)  # the redemption is now waiting for the lock
+    clock.now += time_jump
+    blocker.execute("COMMIT")  # release the lock
+    blocker.close()
+    thread.join(timeout=10)
+
+    assert not thread.is_alive()
+    return next(iter(result.items()))
+
+
+def test_token_expiring_while_waiting_for_the_lock_is_rejected(db_path, monkeypatch):
+    raw_token = db.create_token(db_path).raw_token
+    time_jump = timedelta(minutes=config.TOKEN_VALIDITY_MINUTES + 1)
+
+    outcome, value = redeem_while_lock_is_held(
+        db_path, monkeypatch, raw_token, time_jump
+    )
+
+    assert (outcome, value) == ("rejected", "expired")
+    assert db.list_permits(db_path) == []
+
+
+def test_permit_times_are_taken_after_acquiring_the_lock(db_path, monkeypatch):
+    raw_token = db.create_token(db_path).raw_token
+    before_wait = db.utc_now()
+    time_jump = timedelta(minutes=5)  # token is still valid afterwards
+
+    outcome, permit = redeem_while_lock_is_held(
+        db_path, monkeypatch, raw_token, time_jump
+    )
+
+    assert outcome == "ok"
+    valid_from = datetime.fromisoformat(permit["valid_from"])
+    valid_until = datetime.fromisoformat(permit["valid_until"])
+    assert valid_from >= (before_wait + time_jump).replace(microsecond=0)
+    assert valid_until - valid_from == timedelta(hours=24)
 
 
 def test_simultaneous_redemption_creates_exactly_one_permit(db_path):

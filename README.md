@@ -37,10 +37,12 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Falls PowerShell das Aktivierungsskript blockiert, einmalig ausführen:
+Falls PowerShell das Aktivierungsskript blockiert, die Ausführungsrichtlinie
+nur vorübergehend für das aktuelle PowerShell-Fenster ändern (empfohlen; die
+dauerhafte Systemeinstellung bleibt unverändert):
 
 ```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
 ## Konfiguration (Umgebungsvariablen)
